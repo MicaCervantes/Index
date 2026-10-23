@@ -246,12 +246,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
    Campos: nombre · url · descripcion · categoria · nueva · config
    Si el archivo va junto a este, usa "./archivo.html" en url.
    ══════════════════════════════════════════════════════════════ */
-const ORDEN_CATEGORIAS = ["Eventos","Cotizaciones","Prospección comercial","Recursos"];
+const ORDEN_CATEGORIAS = ["Eventos","Cotizaciones","Prospección comercial","Vacaciones","Recursos"];
 
 const CAT_COLORS = {
   "Eventos":               "#0c9de5",
   "Cotizaciones":          "#14a06b",
   "Prospección comercial": "#180b5d",
+  "Vacaciones":            "#759192",
   "Recursos":              "#ee7f2c"
 };
 
@@ -285,6 +286,12 @@ const HERRAMIENTAS = [
     url:"./panel-normas.html",
     descripcion:"Seguimiento consolidado de la prospección comercial, organizado por norma o estándar.",
     categoria:"Prospección comercial", nueva:true
+  },
+  {
+    nombre:"Vacaciones del equipo comercial",
+    url:"https://micacervantes.github.io/Vacaciones/",
+    descripcion:"Calendario para registrar vacaciones y ver cruces de fechas. Cada solicitud queda pendiente hasta que la apruebe el gerente.",
+    categoria:"Vacaciones", nueva:true
   },
   {
     nombre:"Banco de imágenes",
