@@ -161,7 +161,7 @@ const EXT = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
 const api = p => `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${p}?ref=${REPO_BRANCH}`;
 const prettify = f => f.replace(EXT,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()
   .replace(/\b\w/g,c=>c.toUpperCase());
-const CAT_LABELS = {"food-safety":"Food Safety","fsc":"FSC","iscc":"ISCC","organico":"Orgánico"};
+const CAT_LABELS = {"food-safety":"Food Safety","fsc":"FSC","iscc":"ISCC","organico":"Orgánico","portadas-aqua":"Portadas · Aqua","portadas-biocombustibles":"Portadas · Biocombustibles","portadas-food-safety":"Portadas · Food Safety","portadas-forestal":"Portadas · Forestal","portadas-globalgap":"Portadas · GlobalG.A.P.","portadas-organico":"Portadas · Orgánico","portadas-regenagri":"Portadas · Regenagri","portadas-textil":"Portadas · Textil","portadas-turismo":"Portadas · Turismo"};
 const catLabel = c => c==='Todas' ? 'Todas' : (CAT_LABELS[c.toLowerCase()] || c.replace(/[-_]+/g,' ').replace(/\b\w/g,x=>x.toUpperCase()));
 // Deriva la categoría del nombre del archivo: "acuicultura-01.jpg" -> "acuicultura"
 const catFromName = name => { const m = name.replace(EXT,'').match(/^(.+)-\d+$/); return m ? m[1].toLowerCase() : 'General'; };
