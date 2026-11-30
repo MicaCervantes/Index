@@ -53,7 +53,14 @@ a{color:inherit}
 main{padding:clamp(28px,4vw,44px) 0 96px}
 .meta{font-size:13px;color:var(--ink-3);margin-bottom:20px;font-variant-numeric:tabular-nums;min-height:18px}
 
+.tabs{display:flex;gap:6px;margin-top:34px;border-bottom:1px solid var(--line)}
+.tab{font-family:'Archivo',sans-serif;font-weight:700;font-size:clamp(16px,2.2vw,20px);letter-spacing:-.01em;background:none;border:none;cursor:pointer;color:var(--ink-3);padding:10px 4px 14px;margin-right:22px;border-bottom:3px solid transparent;margin-bottom:-1px;transition:.15s;display:inline-flex;align-items:baseline;gap:9px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab .n{font-family:'Inter',sans-serif;font-weight:500;font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.gal.portadas{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.gal.portadas .tile{aspect-ratio:1240/877}
 .tile{position:relative;aspect-ratio:4/3;border:1px solid var(--line);border-radius:2px;overflow:hidden;cursor:pointer;background:#F3F5F6}
 .tile img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s ease;opacity:0}
 .tile img.loaded{opacity:1}
@@ -109,6 +116,7 @@ main{padding:clamp(28px,4vw,44px) 0 96px}
   <div class="kicker reveal">Recursos del equipo</div>
   <h1 class="reveal" style="animation-delay:.05s">Banco de imágenes<span class="dot">.</span></h1>
   <p class="intro reveal" style="animation-delay:.12s">Imágenes recopiladas para el equipo, listas para descargar y usar. Pasa el cursor sobre una imagen para descargarla, o ábrela para verla en grande.</p>
+  <div class="tabs reveal" id="tabs" style="animation-delay:.15s" role="tablist" hidden></div>
   <div class="controls reveal" style="animation-delay:.18s">
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -161,12 +169,27 @@ const EXT = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
 const api = p => `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${p}?ref=${REPO_BRANCH}`;
 const prettify = f => f.replace(EXT,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()
   .replace(/\b\w/g,c=>c.toUpperCase());
-const CAT_LABELS = {"food-safety":"Food Safety","fsc":"FSC","iscc":"ISCC","organico":"Orgánico","portadas-aqua":"Portadas · Aqua","portadas-biocombustibles":"Portadas · Biocombustibles","portadas-food-safety":"Portadas · Food Safety","portadas-forestal":"Portadas · Forestal","portadas-globalgap":"Portadas · GlobalG.A.P.","portadas-organico":"Portadas · Orgánico","portadas-regenagri":"Portadas · Regenagri","portadas-textil":"Portadas · Textil","portadas-turismo":"Portadas · Turismo"};
+const CAT_LABELS = {"food-safety":"Food Safety","fsc":"FSC","iscc":"ISCC","organico":"Orgánico","aqua":"Aqua","globalgap":"GlobalG.A.P","regenagri":"Regenagri","biocombustibles-y-biomasa":"Biocombustibles y Biomasa"};
+const SECCIONES = {imagenes:"Imágenes", portadas:"Portadas"};
 const catLabel = c => c==='Todas' ? 'Todas' : (CAT_LABELS[c.toLowerCase()] || c.replace(/[-_]+/g,' ').replace(/\b\w/g,x=>x.toUpperCase()));
 // Deriva la categoría del nombre del archivo: "acuicultura-01.jpg" -> "acuicultura"
-const catFromName = name => { const m = name.replace(EXT,'').match(/^(.+)-\d+$/); return m ? m[1].toLowerCase() : 'General'; };
+// Interpreta el nombre del archivo.
+//  "acuicultura-01.jpg"        -> sección Imágenes, categoría "acuicultura"
+//  "portada-textil-03.jpg"     -> sección Portadas, categoría "textil"
+// Si el archivo está en una subcarpeta: "portadas" = sección Portadas; cualquier otra = categoría.
+const parseName = (name, folder) => {
+  let stem = name.replace(EXT,''), sec = 'imagenes';
+  if(/^portadas?-/i.test(stem)){ sec = 'portadas'; stem = stem.replace(/^portadas?-/i,''); }
+  const m = stem.match(/^(.+)-\d+$/);
+  let cat = m ? m[1].toLowerCase() : 'General';
+  if(folder){
+    if(folder.toLowerCase()==='portadas') sec = 'portadas';
+    else cat = folder;
+  }
+  return {sec, cat};
+};
 
-let IMAGES=[], activeCat='Todas', query='';
+let IMAGES=[], activeCat='Todas', activeSec='imagenes', query='';
 const content=document.getElementById('content');
 const metaEl=document.getElementById('meta');
 const filtersEl=document.getElementById('filters');
@@ -175,27 +198,28 @@ const searchEl=document.getElementById('search');
 async function load(){
   try{
     const root = await fetch(api(IMG_PATH)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});
-    const files = root.filter(i=>i.type==='file'&&EXT.test(i.name)).map(i=>({name:i.name,url:i.download_url,cat:catFromName(i.name)}));
+    const files = root.filter(i=>i.type==='file'&&EXT.test(i.name)).map(i=>({name:i.name,url:i.download_url,...parseName(i.name)}));
     const dirs = root.filter(i=>i.type==='dir');
     for(const d of dirs){
       try{
         const sub = await fetch(api(d.path)).then(r=>r.json());
-        sub.filter(i=>i.type==='file'&&EXT.test(i.name)).forEach(i=>files.push({name:i.name,url:i.download_url,cat:d.name}));
+        sub.filter(i=>i.type==='file'&&EXT.test(i.name)).forEach(i=>files.push({name:i.name,url:i.download_url,...parseName(i.name,d.name)}));
       }catch(e){}
     }
     IMAGES=files;
     if(!IMAGES.length){ showEmpty(); return; }
-    buildFilters();
-    render();
+    initSections();
   }catch(err){
     showError(err.message);
   }
 }
 
 function buildFilters(){
-  const cats=[...new Set(IMAGES.map(i=>i.cat))];
+  filtersEl.innerHTML=''; activeCat='Todas';
+  const cats=[...new Set(IMAGES.filter(i=>i.sec===activeSec).map(i=>i.cat))].sort();
   const hasReal = !(cats.length===1 && cats[0]==='General');
-  if(!hasReal){ filtersEl.style.display='none'; return; }
+  filtersEl.style.display = hasReal ? '' : 'none';
+  if(!hasReal) return;
   ['Todas',...cats].forEach(c=>{
     const b=document.createElement('button');
     b.className='chip';b.textContent=catLabel(c);b.dataset.cat=c;b.setAttribute('aria-pressed',c==='Todas');
@@ -204,19 +228,39 @@ function buildFilters(){
   });
 }
 
+const tabsEl=document.getElementById('tabs');
+function initSections(){
+  const secs=Object.keys(SECCIONES).filter(k=>IMAGES.some(i=>i.sec===k));
+  if(!secs.includes(activeSec)) activeSec=secs[0];
+  if(secs.length>1){
+    tabsEl.hidden=false; tabsEl.innerHTML='';
+    secs.forEach(k=>{
+      const n=IMAGES.filter(i=>i.sec===k).length;
+      const b=document.createElement('button');
+      b.className='tab';b.setAttribute('role','tab');b.dataset.sec=k;
+      b.innerHTML=`${SECCIONES[k]}<span class="n">${n}</span>`;
+      b.onclick=()=>{activeSec=k;query='';searchEl.value='';syncTabs();buildFilters();render();};
+      tabsEl.appendChild(b);
+    });
+  }
+  syncTabs(); buildFilters(); render();
+}
+function syncTabs(){ [...tabsEl.children].forEach(b=>b.setAttribute('aria-selected',b.dataset.sec===activeSec)); }
+
 function visible(){
   return IMAGES.filter(i=>{
+    const okSec=i.sec===activeSec;
     const okCat=activeCat==='Todas'||i.cat===activeCat;
     const okQ=!query||prettify(i.name).toLowerCase().includes(query)||i.name.toLowerCase().includes(query);
-    return okCat&&okQ;
+    return okSec&&okCat&&okQ;
   });
 }
 
 function render(){
   const list=visible();
-  metaEl.textContent = list.length + (list.length===1?' imagen':' imágenes');
+  metaEl.textContent = activeSec==='portadas' ? list.length+(list.length===1?' portada':' portadas') : list.length+(list.length===1?' imagen':' imágenes');
   if(!list.length){ content.innerHTML='<div class="state"><strong>Sin resultados</strong>Prueba con otra palabra o quita los filtros.</div>'; return; }
-  const gal=document.createElement('div');gal.className='gal';
+  const gal=document.createElement('div');gal.className='gal'+(activeSec==='portadas'?' portadas':'');
   list.forEach((im,idx)=>{
     const t=document.createElement('div');t.className='tile';
     t.innerHTML=`
